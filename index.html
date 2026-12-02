@@ -54,6 +54,7 @@
       if (hda) config.hda = { buffer: hda };
       if (fda) config.fda = { buffer: fda };
       if (cdrom) config.cdrom = { buffer: cdrom };
+      hda: hda ? { buffer: hda } : { url: "https://jsdelivr.net", async: true },
 
       emulator = new V86(config);
       document.getElementById("save_hda_btn").disabled = false;
