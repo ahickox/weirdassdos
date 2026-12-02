@@ -13,7 +13,7 @@
     #screen_container { background: #000; display: inline-block; border: 2px solid #444; min-width: 640px; min-height: 400px; }
     #screen_container div { white-space: pre; font: 14px monospace; line-height: 14px; }
   </style>
-  <script src="https://jsdelivr.net"></script>
+  <script src="libv86.js"></script>
 </head>
 <body>
 
@@ -46,14 +46,14 @@
 
       const EmulatorClass = window.V86 || window.V86Starter;
       if (!EmulatorClass) {
-        alert("Failed to load v86 engine from CDN. Check if jsdelivr.net is blocked.");
+        alert("Failed to load libv86.js from your repository.");
         btn.disabled = false;
         btn.textContent = "Boot System";
         return;
       }
 
       const config = {
-        wasm_path: "https://jsdelivr.net",
+        wasm_path: "v86.wasm",
         memory_size: 64 * 1024 * 1024,
         vga_memory_size: 8 * 1024 * 1024,
         screen_container: document.getElementById("screen_container"),
