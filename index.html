@@ -204,7 +204,7 @@
       const status = document.getElementById("status");
       try {
         status.textContent = "Saving hard drive to browser storage...";
-        const rawBytes = getRawDiskBytes();
+        const rawBytes = await getRawDiskBytes();
         await saveDiskToDB(rawBytes);
         status.textContent = `Saved to browser (${Math.round(rawBytes.byteLength / (1024 * 1024))} MB)! Will auto-load next time.`;
       } catch (err) {
@@ -212,9 +212,9 @@
       }
     };
 
-    document.getElementById("save_hda_btn").onclick = function() {
+    document.getElementById("save_hda_btn").onclick = async function() {
       try {
-        const rawBytes = getRawDiskBytes();
+        const rawBytes = await getRawDiskBytes();
         const blob = new Blob([rawBytes], { type: "application/octet-stream" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
