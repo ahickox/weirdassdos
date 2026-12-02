@@ -10,6 +10,7 @@
     input[type="text"] { padding: 6px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fff; width: 260px; }
     button { padding: 8px 14px; background: #0078d4; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
     button:hover { background: #005a9e; }
+    #status { color: #ffcc00; font-size: 14px; margin-bottom: 10px; }
     #screen_container { background: #000; display: inline-block; border: 2px solid #444; min-width: 640px; min-height: 400px; }
     #screen_container div { white-space: pre; font: 14px monospace; line-height: 14px; }
   </style>
@@ -26,6 +27,8 @@
     <button id="save_hda_btn" disabled>Save Hard Drive</button>
   </div>
 
+  <div id="status">Ready. Click "Boot System" to start.</div>
+
   <div id="screen_container">
     <div></div>
     <canvas style="display:none"></canvas>
@@ -36,46 +39,52 @@
 
     document.getElementById("start_btn").onclick = async function() {
       const btn = document.getElementById("start_btn");
+      const status = document.getElementById("status");
       btn.disabled = true;
       btn.textContent = "Loading...";
+      status.textContent = "Initializing emulator...";
 
-      const hdaFile = document.getElementById("hda_file").files[0];
-      const fdaFile = document.getElementById("fda_file").files[0];
-      const cdromFile = document.getElementById("cdrom_file").files[0];
-      const relay = document.getElementById("relay_url").value.trim();
+      try {
+        const hdaFile = document.getElementById("hda_file").files[0];
+        const fdaFile = document.getElementById("fda_file").files[0];
+        const cdromFile = document.getElementById("cdrom_file").files[0];
+        const relay = document.getElementById("relay_url").value.trim();
 
-      const EmulatorClass = window.V86 || window.V86Starter;
-      if (!EmulatorClass) {
-        alert("Failed to load libv86.js from your repository.");
+        const EmulatorClass = window.V86 || window.V86Starter;
+        if (!EmulatorClass) {
+          throw new Error("build/libv86.js did not load. Check that the folder is named 'build' (all lowercase).");
+        }
+
+        const config = {
+          wasm_path: "build/v86.wasm",
+          memory_size: 64 * 1024 * 1024,
+          vga_memory_size: 8 * 1024 * 1024,
+          screen_container: document.getElementById("screen_container"),
+          bios: { url: "build/seabios.bin" },
+          vga_bios: { url: "build/vgabios.bin" },
+          network_relay_url: relay || undefined,
+          hda: hdaFile ? { buffer: await hdaFile.arrayBuffer() } : { buffer: new ArrayBuffer(128 * 1024 * 1024) },
+          fda: fdaFile ? { buffer: await fdaFile.arrayBuffer() } : { url: "build/freedos722.img" },
+          autostart: true,
+        };
+
+        if (cdromFile) {
+          config.cdrom = { buffer: await cdromFile.arrayBuffer() };
+        }
+
+        emulator = new EmulatorClass(config);
+        document.getElementById("save_hda_btn").disabled = false;
+        btn.textContent = "Running";
+        status.textContent = "Emulator started! Click inside the black screen to capture mouse (Esc to release).";
+
+        document.getElementById("screen_container").onclick = function() {
+          emulator.lock_mouse();
+        };
+      } catch (err) {
+        status.textContent = "Error: " + err.message;
         btn.disabled = false;
         btn.textContent = "Boot System";
-        return;
       }
-
-      const config = {
-        wasm_path: "build/v86.wasm",
-        memory_size: 64 * 1024 * 1024,
-        vga_memory_size: 8 * 1024 * 1024,
-        screen_container: document.getElementById("screen_container"),
-        bios: { url: "https://jsdelivr.net" },
-        vga_bios: { url: "https://jsdelivr.net" },
-        network_relay_url: relay || undefined,
-        hda: hdaFile ? { buffer: await hdaFile.arrayBuffer() } : { buffer: new ArrayBuffer(256 * 1024 * 1024) },
-        fda: fdaFile ? { buffer: await fdaFile.arrayBuffer() } : { url: "https://jsdelivr.net", async: true },
-        autostart: true,
-      };
-
-      if (cdromFile) {
-        config.cdrom = { buffer: await cdromFile.arrayBuffer() };
-      }
-
-      emulator = new EmulatorClass(config);
-      document.getElementById("save_hda_btn").disabled = false;
-      btn.textContent = "Running";
-
-      document.getElementById("screen_container").onclick = function() {
-        emulator.lock_mouse();
-      };
     };
 
     document.getElementById("fda_file").onchange = async function(e) {
