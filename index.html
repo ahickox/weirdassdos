@@ -43,7 +43,6 @@
   <script>
     let emulator = null;
 
-    // IndexedDB Helper Functions
     function openDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open("V86StorageDB", 1);
@@ -86,19 +85,23 @@
     function getRawDiskBytes() {
       const ide = emulator.v86.cpu.devices.ide;
       const disk = ide.primary.master.buffer;
-      const rawBytes = disk.buffer instanceof ArrayBuffer ? disk.buffer : disk;
-      if (!(rawBytes instanceof ArrayBuffer) && !ArrayBuffer.isView(rawBytes)) {
-        throw new Error("Unexpected buffer format: " + Object.prototype.toString.call(rawBytes));
+      if (disk.buffer instanceof ArrayBuffer) {
+        return new Uint8Array(disk.buffer, disk.byteOffset || 0, disk.byteLength || disk.buffer.byteLength).slice().buffer;
       }
-      return rawBytes;
+      if (disk instanceof ArrayBuffer) {
+        return disk.slice(0);
+      }
+      if (ArrayBuffer.isView(disk)) {
+        return new Uint8Array(disk.buffer, disk.byteOffset, disk.byteLength).slice().buffer;
+      }
+      throw new Error("Unsupported disk buffer type.");
     }
 
-    // Check on page load if a saved hard drive is already waiting
     window.addEventListener("DOMContentLoaded", async () => {
       const status = document.getElementById("status");
       try {
         const existing = await loadDiskFromDB();
-        if (existing) {
+        if (existing && existing.byteLength > 1024) {
           const mb = Math.round(existing.byteLength / (1024 * 1024));
           status.textContent = `Saved hard drive found in browser (${mb} MB)! Click "Boot System" to launch it.`;
         } else {
@@ -127,7 +130,6 @@
           throw new Error("build/libv86.js did not load properly.");
         }
 
-        // Priority: 1. Uploaded .img file -> 2. Saved IndexedDB drive -> 3. Blank 128MB drive
         let hdaBuffer = null;
         let usingSavedDrive = false;
 
@@ -135,7 +137,7 @@
           hdaBuffer = await hdaFile.arrayBuffer();
         } else {
           const dbDisk = await loadDiskFromDB();
-          if (dbDisk) {
+          if (dbDisk && dbDisk.byteLength > 1024) {
             hdaBuffer = dbDisk;
             usingSavedDrive = true;
           } else {
@@ -155,7 +157,7 @@
           network_relay_url: relay || undefined,
           hda: { buffer: hdaBuffer },
           fda: fdaFile ? { buffer: await fdaFile.arrayBuffer() } : (hasBootableHda ? undefined : { url: "build/freedos722.img" }),
-          boot_order: hasBootableHda && !fdaFile ? 0x132 : 0x213,
+          boot_order: hasBootableHda && !fdaFile ? 0x213 : 0x123,
           autostart: true,
         };
 
@@ -193,20 +195,18 @@
       }
     };
 
-    // Save Hard Drive directly to browser IndexedDB
     document.getElementById("save_db_btn").onclick = async function() {
       const status = document.getElementById("status");
       try {
         status.textContent = "Saving hard drive to browser storage...";
         const rawBytes = getRawDiskBytes();
         await saveDiskToDB(rawBytes);
-        status.textContent = "Saved to browser! Your hard drive will load automatically next time you visit.";
+        status.textContent = `Saved to browser (${Math.round(rawBytes.byteLength / (1024 * 1024))} MB)! Will auto-load next time.`;
       } catch (err) {
         status.textContent = "Save failed: " + err.message;
       }
     };
 
-    // Download backup .img file to Chromebook
     document.getElementById("save_hda_btn").onclick = function() {
       try {
         const rawBytes = getRawDiskBytes();
@@ -220,7 +220,6 @@
       }
     };
 
-    // Clear saved hard drive from browser
     document.getElementById("clear_db_btn").onclick = async function() {
       if (confirm("Delete your saved hard drive from this browser?")) {
         await deleteDiskFromDB();
