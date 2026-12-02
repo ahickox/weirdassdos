@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>DOSBOX emulation</title>
+  <style>
+    body { font-family: sans-serif; background: #1e1e1e; color: #fff; margin: 20px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; background: #2d2d2d; padding: 15px; border-radius: 8px; margin-bottom: 15px; align-items: center; }
+    label { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+    input[type="text"] { padding: 6px; border-radius: 4px; border: 1px solid #555; background: #111; color: #fff; width: 260px; }
+    button { padding: 8px 14px; background: #0078d4; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #005a9e; }
+    #screen_container { background: #000; display: inline-block; border: 2px solid #444; }
+    #screen_container div { white-space: pre; font: 14px monospace; line-height: 14px; }
+  </style>
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+
+  <div class="controls">
+    <label>Hard Drive (.img): <input type="file" id="hda_file"></label>
+    <label>Floppy (.img/.ima): <input type="file" id="fda_file"></label>
+    <label>CD-ROM (.iso): <input type="file" id="cdrom_file"></label>
+    <label>WebSocket Relay URL: <input type="text" id="relay_url" value="wss://relay.widgetry.org/"></label>
+    <button id="start_btn">Boot Win95</button>
+    <button id="save_hda_btn" disabled>Save Hard Drive</button>
+  </div>
+
+  <div id="screen_container">
+    <div></div>
+    <canvas style="display:none"></canvas>
+  </div>
+
+  <script>
+    let emulator = null;
+
+    document.getElementById("start_btn").onclick = function() {
+      const hda = document.getElementById("hda_file").files[0];
+      const fda = document.getElementById("fda_file").files[0];
+      const cdrom = document.getElementById("cdrom_file").files[0];
+      const relay = document.getElementById("relay_url").value.trim();
+
+      const config = {
+        wasm_path: "https://cdn.jsdelivr.net/npm/v86@latest/build/v86.wasm",
+        memory_size: 64 * 1024 * 1024,
+        vga_memory_size: 8 * 1024 * 1024,
+        screen_container: document.getElementById("screen_container"),
+        bios: { url: "https://cdn.jsdelivr.net/gh/copy/v86@master/bios/seabios.bin" },
+        vga_bios: { url: "https://cdn.jsdelivr.net/gh/copy/v86@master/bios/vgabios.bin" },
+        network_relay_url: relay || undefined,
+        autostart: true,
+      };
+
+      if (hda) config.hda = { buffer: hda };
+      if (fda) config.fda = { buffer: fda };
+      if (cdrom) config.cdrom = { buffer: cdrom };
+
+      emulator = new V86(config);
+      document.getElementById("save_hda_btn").disabled = false;
+
+      document.getElementById("screen_container").onclick = function() {
+        emulator.lock_mouse();
+      };
+    };
+
+    document.getElementById("fda_file").onchange = function(e) {
+      if (emulator && e.target.files[0]) {
+        emulator.set_fda({ buffer: e.target.files[0] });
+      }
+    };
+
+    document.getElementById("cdrom_file").onchange = function(e) {
+      if (emulator && e.target.files[0]) {
+        emulator.set_cdrom({ buffer: e.target.files[0] });
+      }
+    };
+
+    document.getElementById("save_hda_btn").onclick = async function() {
+      if (!emulator) return;
+      const buffer = await emulator.save_vm_hda();
+      const blob = new Blob([buffer], { type: "application/octet-stream" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "win95_saved.img";
+      a.click();
+    };
+  </script>
+</body>
+</html>
