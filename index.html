@@ -49,15 +49,15 @@
         vga_bios: { url: "https://cdn.jsdelivr.net/gh/copy/v86@master/bios/vgabios.bin" },
         network_relay_url: relay || undefined,
         autostart: true,
+        hda: hda ? { buffer: hda } : { buffer: new ArrayBuffer(512 * 1024 * 1024) },
+        fda: fda ? { buffer: hda } : { url: "https://jsdelivr.net", async: true },
       };
 
       if (hda) config.hda = { buffer: hda };
       if (fda) config.fda = { buffer: fda };
       if (cdrom) config.cdrom = { buffer: cdrom };
-      hda: hda ? { buffer: hda } : { buffer: new ArrayBuffer(512 * 1024 * 1024) },
-
-      fda: fda ? { buffer: hda } : { url: "https://jsdelivr.net", async: true },
       
+    
 
       emulator = new V86(config);
       document.getElementById("save_hda_btn").disabled = false;
