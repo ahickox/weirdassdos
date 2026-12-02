@@ -83,19 +83,24 @@
     }
 
     function getRawDiskBytes() {
-      const ide = emulator.v86.cpu.devices.ide;
-      const disk = ide.primary.master.buffer;
-      if (disk.buffer instanceof ArrayBuffer) {
-        return new Uint8Array(disk.buffer, disk.byteOffset || 0, disk.byteLength || disk.buffer.byteLength).slice().buffer;
-      }
-      if (disk instanceof ArrayBuffer) {
-        return disk.slice(0);
-      }
-      if (ArrayBuffer.isView(disk)) {
-        return new Uint8Array(disk.buffer, disk.byteOffset, disk.byteLength).slice().buffer;
-      }
-      throw new Error("Unsupported disk buffer type.");
+      return new Promise((resolve, reject) => {
+        try {
+          const disk = emulator.v86.cpu.devices.ide.primary.master.buffer;
+          if (typeof disk.get === "function") {
+            disk.get(0, disk.byteLength, (data) => {
+              resolve(new Uint8Array(data).slice().buffer);
+            });
+          } else if (disk.buffer instanceof ArrayBuffer) {
+            resolve(new Uint8Array(disk.buffer).slice().buffer);
+          } else {
+            reject(new Error("Unknown disk buffer format."));
+          }
+        } catch (err) {
+          reject(err);
+        }
+      });
     }
+
 
     window.addEventListener("DOMContentLoaded", async () => {
       const status = document.getElementById("status");
