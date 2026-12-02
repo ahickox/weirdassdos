@@ -86,9 +86,15 @@
       return new Promise((resolve, reject) => {
         try {
           const disk = emulator.v86.cpu.devices.ide.primary.master.buffer;
+          const len = disk.byte_length || disk.byteLength;
+          if (!len) {
+            reject(new Error("Could not determine disk byte_length."));
+            return;
+          }
           if (typeof disk.get === "function") {
-            disk.get(0, disk.byteLength, (data) => {
-              resolve(new Uint8Array(data).slice().buffer);
+            disk.get(0, len, (data) => {
+              const copy = new Uint8Array(data).slice().buffer;
+              resolve(copy);
             });
           } else if (disk.buffer instanceof ArrayBuffer) {
             resolve(new Uint8Array(disk.buffer).slice().buffer);
@@ -100,7 +106,6 @@
         }
       });
     }
-
 
     window.addEventListener("DOMContentLoaded", async () => {
       const status = document.getElementById("status");
@@ -203,7 +208,7 @@
     document.getElementById("save_db_btn").onclick = async function() {
       const status = document.getElementById("status");
       try {
-        status.textContent = "Saving hard drive to browser storage...";
+        status.textContent = "Assembling and saving hard drive to browser storage...";
         const rawBytes = await getRawDiskBytes();
         await saveDiskToDB(rawBytes);
         status.textContent = `Saved to browser (${Math.round(rawBytes.byteLength / (1024 * 1024))} MB)! Will auto-load next time.`;
